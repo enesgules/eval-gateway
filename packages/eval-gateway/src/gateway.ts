@@ -38,7 +38,10 @@ export function buildGateway(
 ): EvalGatewayClient {
   const now = deps?.now ?? Date.now;
   const genId = deps?.genId ?? (() => crypto.randomUUID());
-  const onError = config.onError ?? ((e) => console.warn("[eval-gateway]", e));
+  const rawOnError = config.onError ?? ((e) => console.warn("[eval-gateway]", e));
+  const onError = (err: unknown) => {
+    try { rawOnError(err); } catch { /* onError must never throw */ }
+  };
   const pending = new Set<Promise<unknown>>();
   let warnedStream = false;
 

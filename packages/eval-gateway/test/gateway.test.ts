@@ -87,4 +87,23 @@ describe("buildGateway", () => {
     expect(order).toEqual(["prim"]);
     expect(traces).toHaveLength(0);
   });
+
+  it("a throwing onError on the stream path does not reject the caller", async () => {
+    const client = clientReturning({ "prim": resp("PRIMARY") });
+    const { sink } = collectingSink();
+    const onError = () => { throw new Error("onError boom"); };
+    const gw = buildGateway(client, { primary: "prim", shadows: [], onError }, sink);
+    const out = await gw.chat.completions.create({ model: "primary", messages: [], stream: true });
+    expect(out.choices[0].message.content).toBe("PRIMARY");
+  });
+
+  it("a throwing onError during a failed mirror does not escape, and flush stays safe", async () => {
+    const client = clientReturning({ "prim": resp("PRIMARY") });
+    const sink: TraceSink = { writeTrace: async () => { throw new Error("sink boom"); } };
+    const onError = () => { throw new Error("onError boom"); };
+    const gw = buildGateway(client, { primary: "prim", shadows: [], onError }, sink);
+    const out = await gw.chat.completions.create({ model: "primary", messages: [] });
+    expect(out.choices[0].message.content).toBe("PRIMARY");
+    await expect(gw.flush()).resolves.toBeUndefined();
+  });
 });
