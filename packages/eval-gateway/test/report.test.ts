@@ -35,6 +35,39 @@ describe("summarize", () => {
   it("returns no candidates for empty input", () => {
     expect(summarize([]).candidates).toEqual([]);
   });
+
+  it("falls back to jsonValid rate when no shadow results are judged", () => {
+    const traces = [
+      mk({ jsonValid: true, judge: undefined }),
+      mk({ jsonValid: true, judge: undefined }),
+      mk({ jsonValid: false, judge: undefined }),
+    ];
+    const c = summarize(traces).candidates[0];
+    expect(c.qualityPassRate).toBeCloseTo(2 / 3, 5);
+  });
+
+  it("recommends keeping the primary model when quality is below threshold", () => {
+    const traces = [
+      mk({ judge: { verdict: "fail", score: 0.1, reasoning: "" } }),
+      mk({ judge: { verdict: "fail", score: 0.1, reasoning: "" } }),
+      mk({ judge: { verdict: "fail", score: 0.1, reasoning: "" } }),
+      mk({ judge: { verdict: "fail", score: 0.1, reasoning: "" } }),
+    ];
+    const c = summarize(traces).candidates[0];
+    expect(c.recommendation).toBe("Keep the primary model (quality below threshold).");
+  });
+
+  it("recommends keeping the primary model when the shadow has no cost or latency win", () => {
+    const traces = [
+      mk({ latencyMs: 3000, costUsd: 0.2 }),
+      mk({ latencyMs: 3000, costUsd: 0.2 }),
+      mk({ latencyMs: 3000, costUsd: 0.2 }),
+      mk({ latencyMs: 3000, costUsd: 0.2 }),
+    ];
+    const c = summarize(traces).candidates[0];
+    expect(c.qualityPassRate).toBeCloseTo(1, 5);
+    expect(c.recommendation).toBe("Keep the primary model (no cost or latency win).");
+  });
 });
 
 describe("formatReport", () => {
